@@ -108,6 +108,7 @@ def get_due_reminders(appointments_list):
 def main(page: ft.Page):
     page.title = "Appointments"
     page.bgcolor = "#FAF9F6"  # Soft white background
+    page.theme_mode = ft.ThemeMode.LIGHT
     page.window.width = 400
     page.window.height = 750
     page.scroll = ft.ScrollMode.AUTO
@@ -190,7 +191,7 @@ def main(page: ft.Page):
             header,
             ft.Divider(height=15, color="transparent"),
             show_banner_alerts(),
-            ft.Text("Tap a category below:", size=20, color="#333333"),
+            ft.Text("Tap a category below:", size=20, weight=ft.FontWeight.W_600, color="#111111"),
             ft.Column(controls=category_buttons, spacing=16),
         )
         page.update()
@@ -235,7 +236,8 @@ def main(page: ft.Page):
                     content=ft.Text(
                         f"No {category_name} appointments yet.\nTap the + button above to add one.",
                         size=20,
-                        color="#444444",
+                        weight=ft.FontWeight.W_600,
+                        color="#111111",
                     ),
                     padding=20,
                 )
@@ -277,13 +279,13 @@ def main(page: ft.Page):
                                 f"Date: {appt['date']}   |   Time: {appt['time']}",
                                 size=19,
                                 weight=ft.FontWeight.W_600,
-                                color="#111111",
+                                color="#000000",
                             ),
-                            ft.Text(f"Location: {appt['location']}", size=18, color="#222222"),
-                            ft.Text(f"Notes: {appt['notes']}", size=18, color="#222222"),
+                            ft.Text(f"Location: {appt['location']}", size=18, color="#111111"),
+                            ft.Text(f"Notes: {appt['notes']}", size=18, color="#111111"),
                             ft.Divider(height=8),
                             ft.Text("Reminders:", size=18, weight=ft.FontWeight.BOLD, color=colors["bg"]),
-                            ft.Text(reminders_display, size=16, color="#333333"),
+                            ft.Text(reminders_display, size=16, weight=ft.FontWeight.W_600, color="#111111"),
                         ],
                         spacing=6,
                     ),
@@ -302,23 +304,51 @@ def main(page: ft.Page):
         page.update()
 
     # -----------------------------------------------------
-    # SCREEN 3: ADD NEW EVENT SCREEN
+    # SCREEN 3: ADD NEW EVENT SCREEN (High-Contrast Inputs)
     # -----------------------------------------------------
     def show_add_event_screen(category_name):
         page.clean()
         current_form_reminders.clear()
         colors = CATEGORIES[category_name]
 
-        name_field = ft.TextField(label="Name (e.g., Nancy, Delores)", text_size=20, bgcolor="#FFFFFF")
-        event_field = ft.TextField(label="Event (Doctor's name or Place)", text_size=20, bgcolor="#FFFFFF")
-        date_field = ft.TextField(label="Date (MM/DD/YYYY, e.g., 12/15/2026)", text_size=20, bgcolor="#FFFFFF")
-        time_field = ft.TextField(label="Time (e.g., 2:30)", width=210, text_size=20, bgcolor="#FFFFFF")
+        # Shared high-contrast label and border styling for senior readability
+        high_contrast_label = ft.TextStyle(color="#111111", size=18, weight=ft.FontWeight.BOLD)
+        high_contrast_hint = ft.TextStyle(color="#444444", size=18)
+
+        def make_text_field(label_text, hint_text="", width=None, multiline=False, min_lines=1):
+            return ft.TextField(
+                label=label_text,
+                hint_text=hint_text,
+                width=width,
+                multiline=multiline,
+                min_lines=min_lines,
+                text_size=22,
+                color="#000000",
+                cursor_color="#000000",
+                bgcolor="#FFFFFF",
+                border_color="#222222",
+                focused_border_color=colors["bg"],
+                border_width=2,
+                focused_border_width=3,
+                label_style=high_contrast_label,
+                hint_style=high_contrast_hint,
+            )
+
+        name_field = make_text_field("Name", "e.g., Nancy, Delores")
+        event_field = make_text_field("Event", "Doctor's name or Place")
+        date_field = make_text_field("Date (MM/DD/YYYY)", "e.g., 12/15/2026")
+        time_field = make_text_field("Time", "e.g., 2:30", width=200)
 
         ampm_dropdown = ft.Dropdown(
             label="AM / PM",
-            width=130,
-            text_size=20,
+            width=145,
+            text_size=22,
+            color="#000000",
             bgcolor="#FFFFFF",
+            border_color="#222222",
+            focused_border_color=colors["bg"],
+            border_width=2,
+            label_style=high_contrast_label,
             value="AM",
             options=[
                 ft.DropdownOption("AM"),
@@ -326,15 +356,20 @@ def main(page: ft.Page):
             ],
         )
 
-        location_field = ft.TextField(label="Location / Address", text_size=20, bgcolor="#FFFFFF")
-        notes_field = ft.TextField(label="Notes", multiline=True, min_lines=2, text_size=20, bgcolor="#FFFFFF")
+        location_field = make_text_field("Location / Address", "Clinic or street address")
+        notes_field = make_text_field("Notes", "Bring insurance card, fasting, etc.", multiline=True, min_lines=2)
 
         # Dropdown 1: Numbers 1 through 12
         number_dropdown = ft.Dropdown(
             label="Amount",
-            width=120,
-            text_size=20,
+            width=130,
+            text_size=22,
+            color="#000000",
             bgcolor="#FFFFFF",
+            border_color="#222222",
+            focused_border_color=colors["bg"],
+            border_width=2,
+            label_style=high_contrast_label,
             value="1",
             options=[ft.DropdownOption(str(num)) for num in range(1, 13)],
         )
@@ -342,9 +377,14 @@ def main(page: ft.Page):
         # Dropdown 2: Time units
         unit_dropdown = ft.Dropdown(
             label="Time Unit",
-            width=180,
-            text_size=20,
+            width=210,
+            text_size=22,
+            color="#000000",
             bgcolor="#FFFFFF",
+            border_color="#222222",
+            focused_border_color=colors["bg"],
+            border_width=2,
+            label_style=high_contrast_label,
             value="hours",
             options=[
                 ft.DropdownOption("minutes"),
@@ -426,7 +466,7 @@ def main(page: ft.Page):
             ft.Row(
                 controls=[
                     ft.Button(
-                        content=ft.Text("Cancel", size=20, color="#000000"),
+                        content=ft.Text("Cancel", size=20, weight=ft.FontWeight.BOLD, color="#000000"),
                         bgcolor="#E0E0E0",
                         height=50,
                         on_click=lambda e: show_category_screen(category_name),
