@@ -3,7 +3,7 @@ import json
 import os
 from datetime import datetime, timedelta
 
-# File name to save appointments permanently on the phone/computer
+# File name to save appointments permanently on the phone or computer
 DATA_FILE = "appointments_data.json"
 
 # High-contrast category settings (Nested Dictionary)
@@ -17,7 +17,7 @@ CATEGORIES = {
 
 
 # ---------------------------------------------------------
-# SECTION: File Handling, Lists, & Exception Handling
+# SECTION 1: File Handling, Lists, & Exception Handling
 # ---------------------------------------------------------
 def load_appointments():
     """Loads saved appointments from a JSON file, or returns an empty list."""
@@ -38,7 +38,7 @@ def save_appointments(appointments_list):
 
 
 # ---------------------------------------------------------
-# SECTION: Functions, Conditionals, & Date Math
+# SECTION 2: Functions, Conditionals, & Date Math
 # ---------------------------------------------------------
 def parse_event_datetime(date_str, time_str):
     """
@@ -103,7 +103,7 @@ def get_due_reminders(appointments_list):
 
 
 # ---------------------------------------------------------
-# MAIN APPLICATION UI (Flet 1.1.4 Framework)
+# MAIN APPLICATION UI (Flet Framework)
 # ---------------------------------------------------------
 def main(page: ft.Page):
     page.title = "Appointments"
@@ -159,7 +159,7 @@ def main(page: ft.Page):
             spacing=15,
         )
 
-        # Build the 5 primary category buttons using a for-loop
+        # Build the 5 primary category buttons using a loop
         category_buttons = []
         for cat_name, colors in CATEGORIES.items():
             count = 0
@@ -287,4 +287,185 @@ def main(page: ft.Page):
                         ],
                         spacing=6,
                     ),
-                    bgcolor="#
+                    bgcolor="#FFFFFF",
+                    border=ft.Border.all(2, colors["bg"]),
+                    border_radius=12,
+                    padding=16,
+                )
+                event_cards.append(card)
+
+        page.add(
+            top_bar,
+            ft.Divider(height=15, color="transparent"),
+            ft.Column(controls=event_cards, spacing=14),
+        )
+        page.update()
+
+    # -----------------------------------------------------
+    # SCREEN 3: ADD NEW EVENT SCREEN
+    # -----------------------------------------------------
+    def show_add_event_screen(category_name):
+        page.clean()
+        current_form_reminders.clear()
+        colors = CATEGORIES[category_name]
+
+        name_field = ft.TextField(label="Name (e.g., Nancy, Delores)", text_size=20, bgcolor="#FFFFFF")
+        event_field = ft.TextField(label="Event (Doctor's name or Place)", text_size=20, bgcolor="#FFFFFF")
+        date_field = ft.TextField(label="Date (MM/DD/YYYY, e.g., 12/15/2026)", text_size=20, bgcolor="#FFFFFF")
+        time_field = ft.TextField(label="Time (e.g., 2:30)", width=210, text_size=20, bgcolor="#FFFFFF")
+
+        ampm_dropdown = ft.Dropdown(
+            label="AM / PM",
+            width=130,
+            text_size=20,
+            bgcolor="#FFFFFF",
+            value="AM",
+            options=[
+                ft.DropdownOption("AM"),
+                ft.DropdownOption("PM"),
+            ],
+        )
+
+        location_field = ft.TextField(label="Location / Address", text_size=20, bgcolor="#FFFFFF")
+        notes_field = ft.TextField(label="Notes", multiline=True, min_lines=2, text_size=20, bgcolor="#FFFFFF")
+
+        # Dropdown 1: Numbers 1 through 12
+        number_dropdown = ft.Dropdown(
+            label="Amount",
+            width=120,
+            text_size=20,
+            bgcolor="#FFFFFF",
+            value="1",
+            options=[ft.DropdownOption(str(num)) for num in range(1, 13)],
+        )
+
+        # Dropdown 2: Time units
+        unit_dropdown = ft.Dropdown(
+            label="Time Unit",
+            width=180,
+            text_size=20,
+            bgcolor="#FFFFFF",
+            value="hours",
+            options=[
+                ft.DropdownOption("minutes"),
+                ft.DropdownOption("hours"),
+                ft.DropdownOption("days"),
+                ft.DropdownOption("weeks"),
+                ft.DropdownOption("months"),
+                ft.DropdownOption("years"),
+            ],
+        )
+
+        added_reminders_column = ft.Column(spacing=6)
+        error_text = ft.Text("", size=18, color="#B71C1C", weight=ft.FontWeight.BOLD)
+
+        def get_full_time_string():
+            """Combines the typed 12-hour time with the AM/PM dropdown if not already typed."""
+            raw_time = time_field.value.strip().upper().replace(".", "")
+            if raw_time.endswith("AM") or raw_time.endswith("PM"):
+                return raw_time
+            return f"{raw_time} {ampm_dropdown.value}"
+
+        def add_reminder_to_list(e):
+            if not date_field.value or not time_field.value:
+                error_text.value = "Please enter Date and Time first before adding a reminder."
+                page.update()
+                return
+
+            error_text.value = ""
+            amt = number_dropdown.value
+            unit = unit_dropdown.value
+            full_time = get_full_time_string()
+            trigger = calculate_reminder_time(date_field.value, full_time, amt, unit)
+
+            if trigger == "Invalid Date/Time":
+                error_text.value = "Use format MM/DD/YYYY (e.g., 12/15/2026) and HH:MM (e.g., 2:30)."
+                page.update()
+                return
+
+            label_text = f"{amt} {unit} before"
+            current_form_reminders.append({"label": label_text, "trigger_time": trigger})
+
+            added_reminders_column.controls.append(
+                ft.Text(f"✓ {label_text} (Alerts at {trigger})", size=18, color="#1B5E20", weight=ft.FontWeight.BOLD)
+            )
+            page.update()
+
+        def save_new_appointment(e):
+            if not name_field.value or not event_field.value or not date_field.value or not time_field.value:
+                error_text.value = "Please fill in Name, Event, Date, and Time."
+                page.update()
+                return
+
+            full_time = get_full_time_string()
+            try:
+                parsed_dt = parse_event_datetime(date_field.value, full_time)
+                formatted_date = parsed_dt.strftime("%m/%d/%Y")
+                formatted_time = parsed_dt.strftime("%I:%M %p")
+            except ValueError:
+                error_text.value = "Use format MM/DD/YYYY (e.g., 12/15/2026) and HH:MM (e.g., 2:30)."
+                page.update()
+                return
+
+            new_appt = {
+                "category": category_name,
+                "name": name_field.value.strip(),
+                "event": event_field.value.strip(),
+                "date": formatted_date,
+                "time": formatted_time,
+                "location": location_field.value.strip() if location_field.value else "Not listed",
+                "notes": notes_field.value.strip() if notes_field.value else "None",
+                "reminders": list(current_form_reminders),
+            }
+
+            appointments.append(new_appt)
+            save_appointments(appointments)
+            show_category_screen(category_name)
+
+        page.add(
+            ft.Row(
+                controls=[
+                    ft.Button(
+                        content=ft.Text("Cancel", size=20, color="#000000"),
+                        bgcolor="#E0E0E0",
+                        height=50,
+                        on_click=lambda e: show_category_screen(category_name),
+                    ),
+                    ft.Text(f"New {category_name}", size=24, weight=ft.FontWeight.BOLD, color=colors["bg"]),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            error_text,
+            name_field,
+            event_field,
+            date_field,
+            ft.Row(controls=[time_field, ampm_dropdown], spacing=12),
+            location_field,
+            notes_field,
+            ft.Divider(height=10),
+            ft.Text("Add Reminder Notifications:", size=20, weight=ft.FontWeight.BOLD, color="#000000"),
+            ft.Row(controls=[number_dropdown, unit_dropdown], spacing=12),
+            ft.Button(
+                content=ft.Text("+ Add This Reminder", size=20, weight=ft.FontWeight.BOLD, color="#000000"),
+                bgcolor="#FFF59D",
+                height=55,
+                on_click=add_reminder_to_list,
+            ),
+            added_reminders_column,
+            ft.Divider(height=15),
+            ft.Button(
+                content=ft.Text("SAVE APPOINTMENT", size=22, weight=ft.FontWeight.BOLD, color=colors["text"]),
+                bgcolor=colors["bg"],
+                height=65,
+                width=360,
+                on_click=save_new_appointment,
+            ),
+        )
+        page.update()
+
+    # Launch the Home Screen when the app opens
+    show_home_screen()
+
+
+# Start the Flet app
+ft.run(main)
