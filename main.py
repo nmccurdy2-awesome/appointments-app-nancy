@@ -17,7 +17,7 @@ CATEGORIES = {
 
 
 # ---------------------------------------------------------
-# File Handling, Lists, & Exception Handling
+# SECTION: File Handling, Lists, & Exception Handling
 # ---------------------------------------------------------
 def load_appointments():
     """Loads saved appointments from a JSON file, or returns an empty list."""
@@ -38,15 +38,25 @@ def save_appointments(appointments_list):
 
 
 # ---------------------------------------------------------
-# Functions, Conditionals, & Date Math
+# SECTION: Functions, Conditionals, & Date Math
 # ---------------------------------------------------------
+def parse_event_datetime(date_str, time_str):
+    """
+    Parses MM/DD/YYYY and 12-hour HH:MM AM/PM strings into a datetime object.
+    Normalizes variations like 'am', 'a.m.', 'AM', or 'P.M.' so user typing is forgiving.
+    """
+    clean_date = date_str.strip()
+    clean_time = time_str.strip().upper().replace(".", "")
+    return datetime.strptime(f"{clean_date} {clean_time}", "%m/%d/%Y %I:%M %p")
+
+
 def calculate_reminder_time(date_str, time_str, amount_str, unit_str):
     """
-    Combines date and time strings, subtracts the chosen reminder interval,
-    and returns a formatted reminder timestamp string.
+    Combines MM/DD/YYYY and 12-hour time strings, subtracts the chosen reminder interval,
+    and returns a formatted MM/DD/YYYY HH:MM AM/PM reminder timestamp string.
     """
     try:
-        event_dt = datetime.strptime(f"{date_str.strip()} {time_str.strip()}", "%Y-%m-%d %H:%M")
+        event_dt = parse_event_datetime(date_str, time_str)
         amount = int(amount_str)
 
         if unit_str == "minutes":
@@ -65,21 +75,29 @@ def calculate_reminder_time(date_str, time_str, amount_str, unit_str):
             delta = timedelta(minutes=0)
 
         reminder_dt = event_dt - delta
-        return reminder_dt.strftime("%Y-%m-%d %H:%M")
+        return reminder_dt.strftime("%m/%d/%Y %I:%M %p")
     except ValueError:
         return "Invalid Date/Time"
 
 
 def get_due_reminders(appointments_list):
     """Loops through all appointments and checks if any reminder time has arrived."""
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    now_dt = datetime.now()
     due_messages = []
 
     for appt in appointments_list:
         for rem in appt["reminders"]:
-            if rem["trigger_time"] <= now_str and rem["trigger_time"] != "Invalid Date/Time":
-                msg = f"REMINDER ({appt['category']}): {appt['name']} - {appt['event']} at {appt['time']} ({rem['label']})"
-                due_messages.append(msg)
+            if rem["trigger_time"] != "Invalid Date/Time":
+                try:
+                    trigger_dt = datetime.strptime(rem["trigger_time"], "%m/%d/%Y %I:%M %p")
+                    if trigger_dt <= now_dt:
+                        msg = (
+                            f"REMINDER ({appt['category']}): {appt['name']} - "
+                            f"{appt['event']} at {appt['time']} ({rem['label']})"
+                        )
+                        due_messages.append(msg)
+                except ValueError:
+                    continue
 
     return due_messages
 
@@ -255,7 +273,12 @@ def main(page: ft.Page):
                                     ),
                                 ]
                             ),
-                            ft.Text(f"Date: {appt['date']}   |   Time: {appt['time']}", size=19, weight=ft.FontWeight.W_600, color="#111111"),
+                            ft.Text(
+                                f"Date: {appt['date']}   |   Time: {appt['time']}",
+                                size=19,
+                                weight=ft.FontWeight.W_600,
+                                color="#111111",
+                            ),
                             ft.Text(f"Location: {appt['location']}", size=18, color="#222222"),
                             ft.Text(f"Notes: {appt['notes']}", size=18, color="#222222"),
                             ft.Divider(height=8),
@@ -264,152 +287,4 @@ def main(page: ft.Page):
                         ],
                         spacing=6,
                     ),
-                    bgcolor="#FFFFFF",
-                    border=ft.Border.all(2, colors["bg"]),
-                    border_radius=12,
-                    padding=16,
-                )
-                event_cards.append(card)
-
-        page.add(
-            top_bar,
-            ft.Divider(height=15, color="transparent"),
-            ft.Column(controls=event_cards, spacing=14),
-        )
-        page.update()
-
-    # -----------------------------------------------------
-    # SCREEN 3: ADD NEW EVENT SCREEN
-    # -----------------------------------------------------
-    def show_add_event_screen(category_name):
-        page.clean()
-        current_form_reminders.clear()
-        colors = CATEGORIES[category_name]
-
-        name_field = ft.TextField(label="Name (e.g., Nancy, Delores)", text_size=20, bgcolor="#FFFFFF")
-        event_field = ft.TextField(label="Event (Doctor's name or Place)", text_size=20, bgcolor="#FFFFFF")
-        date_field = ft.TextField(label="Date (YYYY-MM-DD, e.g., 2026-12-15)", text_size=20, bgcolor="#FFFFFF")
-        time_field = ft.TextField(label="Time (24-hr HH:MM, e.g., 14:30)", text_size=20, bgcolor="#FFFFFF")
-        location_field = ft.TextField(label="Location / Address", text_size=20, bgcolor="#FFFFFF")
-        notes_field = ft.TextField(label="Notes", multiline=True, min_lines=2, text_size=20, bgcolor="#FFFFFF")
-
-        number_dropdown = ft.Dropdown(
-            label="Amount",
-            width=120,
-            text_size=20,
-            bgcolor="#FFFFFF",
-            value="1",
-            options=[ft.DropdownOption(str(num)) for num in range(1, 13)],
-        )
-
-        unit_dropdown = ft.Dropdown(
-            label="Time Unit",
-            width=180,
-            text_size=20,
-            bgcolor="#FFFFFF",
-            value="hours",
-            options=[
-                ft.DropdownOption("minutes"),
-                ft.DropdownOption("hours"),
-                ft.DropdownOption("days"),
-                ft.DropdownOption("weeks"),
-                ft.DropdownOption("months"),
-                ft.DropdownOption("years"),
-            ],
-        )
-
-        added_reminders_column = ft.Column(spacing=6)
-        error_text = ft.Text("", size=18, color="#B71C1C", weight=ft.FontWeight.BOLD)
-
-        def add_reminder_to_list(e):
-            if not date_field.value or not time_field.value:
-                error_text.value = "Please enter Date and Time first before adding a reminder."
-                page.update()
-                return
-
-            error_text.value = ""
-            amt = number_dropdown.value
-            unit = unit_dropdown.value
-            trigger = calculate_reminder_time(date_field.value, time_field.value, amt, unit)
-
-            if trigger == "Invalid Date/Time":
-                error_text.value = "Use format YYYY-MM-DD for Date and HH:MM for Time."
-                page.update()
-                return
-
-            label_text = f"{amt} {unit} before"
-            current_form_reminders.append({"label": label_text, "trigger_time": trigger})
-
-            added_reminders_column.controls.append(
-                ft.Text(f"✓ {label_text} (Alerts at {trigger})", size=18, color="#1B5E20", weight=ft.FontWeight.BOLD)
-            )
-            page.update()
-
-        def save_new_appointment(e):
-            if not name_field.value or not event_field.value or not date_field.value or not time_field.value:
-                error_text.value = "Please fill in Name, Event, Date, and Time."
-                page.update()
-                return
-
-            new_appt = {
-                "category": category_name,
-                "name": name_field.value.strip(),
-                "event": event_field.value.strip(),
-                "date": date_field.value.strip(),
-                "time": time_field.value.strip(),
-                "location": location_field.value.strip() if location_field.value else "Not listed",
-                "notes": notes_field.value.strip() if notes_field.value else "None",
-                "reminders": list(current_form_reminders),
-            }
-
-            appointments.append(new_appt)
-            save_appointments(appointments)
-            show_category_screen(category_name)
-
-        page.add(
-            ft.Row(
-                controls=[
-                    ft.Button(
-                        content=ft.Text("Cancel", size=20, color="#000000"),
-                        bgcolor="#E0E0E0",
-                        height=50,
-                        on_click=lambda e: show_category_screen(category_name),
-                    ),
-                    ft.Text(f"New {category_name}", size=24, weight=ft.FontWeight.BOLD, color=colors["bg"]),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            ),
-            error_text,
-            name_field,
-            event_field,
-            date_field,
-            time_field,
-            location_field,
-            notes_field,
-            ft.Divider(height=10),
-            ft.Text("Add Reminder Notifications:", size=20, weight=ft.FontWeight.BOLD, color="#000000"),
-            ft.Row(controls=[number_dropdown, unit_dropdown], spacing=12),
-            ft.Button(
-                content=ft.Text("+ Add This Reminder", size=20, weight=ft.FontWeight.BOLD, color="#000000"),
-                bgcolor="#FFF59D",
-                height=55,
-                on_click=add_reminder_to_list,
-            ),
-            added_reminders_column,
-            ft.Divider(height=15),
-            ft.Button(
-                content=ft.Text("SAVE APPOINTMENT", size=22, weight=ft.FontWeight.BOLD, color=colors["text"]),
-                bgcolor=colors["bg"],
-                height=65,
-                width=360,
-                on_click=save_new_appointment,
-            ),
-        )
-        page.update()
-
-    # Launch the Home Screen when the app opens
-    show_home_screen()
-
-
-# Start the Flet app
-ft.run(main)
+                    bgcolor="#
