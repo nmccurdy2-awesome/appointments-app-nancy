@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 # File name to save appointments permanently on the phone/computer
 DATA_FILE = "appointments_data.json"
 
-# High-contrast category settings (PCEP: Nested Dictionary)
+# High-contrast category settings (Nested Dictionary)
 CATEGORIES = {
     "Medical": {"bg": "#B71C1C", "text": "#FFFFFF"},  # Deep Red, White text
     "Beauty":  {"bg": "#1B5E20", "text": "#FFFFFF"},  # Forest Green, White text
@@ -17,7 +17,7 @@ CATEGORIES = {
 
 
 # ---------------------------------------------------------
-# PCEP SECTION: File Handling, Lists, & Exception Handling
+# File Handling, Lists, & Exception Handling
 # ---------------------------------------------------------
 def load_appointments():
     """Loads saved appointments from a JSON file, or returns an empty list."""
@@ -38,7 +38,7 @@ def save_appointments(appointments_list):
 
 
 # ---------------------------------------------------------
-# PCEP SECTION: Functions, Conditionals, & Date Math
+# Functions, Conditionals, & Date Math
 # ---------------------------------------------------------
 def calculate_reminder_time(date_str, time_str, amount_str, unit_str):
     """
@@ -141,7 +141,7 @@ def main(page: ft.Page):
             spacing=15,
         )
 
-        # Build the 5 primary category buttons using a PCEP for-loop
+        # Build the 5 primary category buttons using a for-loop
         category_buttons = []
         for cat_name, colors in CATEGORIES.items():
             count = 0
